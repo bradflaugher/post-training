@@ -643,23 +643,35 @@ test.describe('POST-TRAINING — Neural Vivisection Word Game', () => {
     await page.goto('/index.html?seed=1&lite=1');
     await expect(page.locator('.token-tile')).toHaveCount(16);
 
+    const waitFrames = async (count = 2) => {
+      await page.evaluate((n: number) => new Promise<void>(resolve => {
+        let left = n;
+        const step = () => {
+          if (--left <= 0) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }), count);
+    };
+
     const pressButton = async (idx: number) => {
       await page.evaluate((bIdx: number) => {
         const pad = (window as unknown as { __mockPad: { buttons: { pressed: boolean; value: number }[] } }).__mockPad;
         pad.buttons[bIdx].pressed = true;
         pad.buttons[bIdx].value = 1;
       }, idx);
-      await page.waitForTimeout(50);
+      await waitFrames(2);
       await page.evaluate((bIdx: number) => {
         const pad = (window as unknown as { __mockPad: { buttons: { pressed: boolean; value: number }[] } }).__mockPad;
         pad.buttons[bIdx].pressed = false;
         pad.buttons[bIdx].value = 0;
       }, idx);
-      await page.waitForTimeout(40);
+      await waitFrames(2);
     };
 
     // Connect gamepad and verify D-Pad activates .gp-cursor and moves focus across the 4x4 grid
     await page.evaluate(() => window.dispatchEvent(new Event('gamepadconnected')));
+    await waitFrames(2);
     await pressButton(15); // D-Pad Right -> activates cursor at tile 0
     await expect(page.locator('.token-tile.gp-cursor')).toHaveCount(1);
     const firstFocused = await page.locator('.token-tile.gp-cursor').getAttribute('data-word');

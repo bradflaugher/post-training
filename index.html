@@ -4472,12 +4472,38 @@
     debriefDialog.close();
     rollNewRandomCaseWithCurrentDifficulty();
   });
+  let copyFeedbackTimer = 0;
   copyReportBtn.addEventListener('click', async () => {
+    const text = debriefGridText.textContent || '';
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(debriefGridText.textContent || '');
-      copyReportBtn.textContent = '✓ COPIED!';
-      setTimeout(() => { copyReportBtn.textContent = '📋 COPY REPORT'; }, 1500);
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
     } catch {}
+    if (!copied) {
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(debriefGridText);
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        copied = Boolean(document.execCommand && document.execCommand('copy'));
+      } catch {}
+    }
+    clearTimeout(copyFeedbackTimer);
+    if (copied) {
+      copyReportBtn.textContent = '✓ COPIED!';
+      copyFeedbackTimer = setTimeout(() => { copyReportBtn.textContent = '📋 COPY REPORT'; }, 1500);
+    } else {
+      copyReportBtn.focus({ preventScroll: true });
+      copyReportBtn.textContent = 'PRESS ENTER / TAP TO COPY';
+      setTelemetry('CLIPBOARD REQUIRES DIRECT INPUT — PRESS ENTER OR TAP COPY REPORT (REPORT TEXT SELECTED).');
+      copyFeedbackTimer = setTimeout(() => { copyReportBtn.textContent = '📋 COPY REPORT'; }, 2500);
+    }
   });
 
   // Global keyboard shortcuts (never fire while typing in an input)
@@ -4554,7 +4580,7 @@
 
   function getDialogButtons(dlg) {
     return Array.from(dlg.querySelectorAll('button:not(:disabled):not([hidden])')).filter(
-      el => el.offsetParent !== null
+      el => el.getClientRects().length > 0
     );
   }
 
