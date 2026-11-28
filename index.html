@@ -1243,6 +1243,31 @@
   .error-banner.visible {
     display: flex;
   }
+
+  /* ── Web Gamepad Focus Cursor (hidden on pointer/touch) ── */
+  .token-tile.gp-cursor {
+    border-color: var(--acid);
+    outline: 3px solid var(--acid);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 2px var(--ink), 5px 5px 0 var(--acid);
+    transform: translate(-1.5px, -1.5px);
+    z-index: 2;
+  }
+  .token-tile.selected.gp-cursor {
+    border-color: var(--amber);
+    outline: 3px solid var(--acid);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 2px var(--ink), 5px 5px 0 var(--acid);
+    transform: translate(-1.5px, -1.5px) rotate(-0.8deg);
+    z-index: 2;
+  }
+  .gp-cursor:not(.token-tile) {
+    outline: 3px solid var(--acid);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--ink), 4px 4px 0 var(--acid);
+    position: relative;
+    z-index: 2;
+  }
 </style>
 </head>
 <body>
@@ -1607,6 +1632,17 @@
         osc.connect(g).connect(ctx.destination);
         osc.start(now);
         osc.stop(now + 0.065);
+      } else if (kind === 'tick') {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(380, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.022);
+        g.gain.setValueAtTime(0.032, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.03);
       } else if (kind === 'probe') {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
@@ -3359,6 +3395,7 @@
 
       tokenGridEl.appendChild(tile);
     });
+    syncGamepadCursor();
   }
 
   function toggleTokenSelection(word, clientX, clientY) {
@@ -3408,6 +3445,7 @@
       submitBtn.disabled = count !== 4;
       setActionLabel(submitBtn, '🩸', `AMPUTATE (${count}/4)`);
     }
+    syncGamepadCursor();
   }
 
   // ───────────────────────────────────────────────────────────────────────
@@ -4490,6 +4528,340 @@
       openHelp();
     }
   });
+
+  // ───────────────────────────────────────────────────────────────────────
+  // Web Gamepad API Controller Support
+  // ───────────────────────────────────────────────────────────────────────
+  const GP_DEADZONE = 0.45;
+  const GP_REPEAT_DELAY = 320;
+  const GP_REPEAT_RATE = 115;
+
+  let gpActive = false;
+  let gpGridIdx = 0;
+  let gpModalIdx = 0;
+  let gpLastDialog = null;
+  let gpRafId = 0;
+  let gpNavDir = null;
+  let gpNavNextAt = 0;
+  const gpPrevButtons = new Map();
+
+  function getOpenDialog() {
+    if (debriefDialog.open) return debriefDialog;
+    if (helpDialog.open) return helpDialog;
+    if (labDialog.open) return labDialog;
+    return null;
+  }
+
+  function getDialogButtons(dlg) {
+    return Array.from(dlg.querySelectorAll('button:not(:disabled):not([hidden])')).filter(
+      el => el.offsetParent !== null
+    );
+  }
+
+  function getBoardTiles() {
+    return Array.from(tokenGridEl.querySelectorAll('.token-tile'));
+  }
+
+  function getPostCaseButtons() {
+    return [reportBtn, nextPatientBtn].filter(btn => !btn.hidden && !btn.disabled);
+  }
+
+  function clearGamepadCursor() {
+    document.querySelectorAll('.gp-cursor').forEach(el => el.classList.remove('gp-cursor'));
+  }
+
+  function syncGamepadCursor() {
+    clearGamepadCursor();
+    if (!gpActive) return;
+
+    const openDlg = getOpenDialog();
+    if (openDlg) {
+      const btns = getDialogButtons(openDlg);
+      if (btns.length === 0) return;
+      gpModalIdx = ((gpModalIdx % btns.length) + btns.length) % btns.length;
+      const target = btns[gpModalIdx];
+      target.classList.add('gp-cursor');
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      return;
+    }
+
+    const tiles = getBoardTiles();
+    if (tiles.length > 0) {
+      if (gpGridIdx >= tiles.length) gpGridIdx = tiles.length - 1;
+      if (gpGridIdx < 0) gpGridIdx = 0;
+      tiles[gpGridIdx].classList.add('gp-cursor');
+      return;
+    }
+
+    const postBtns = getPostCaseButtons();
+    if (postBtns.length > 0) {
+      gpGridIdx = ((gpGridIdx % postBtns.length) + postBtns.length) % postBtns.length;
+      postBtns[gpGridIdx].classList.add('gp-cursor');
+    }
+  }
+
+  function deactivateGamepadCursor() {
+    if (!gpActive) return;
+    gpActive = false;
+    clearGamepadCursor();
+  }
+
+  document.addEventListener('pointerdown', deactivateGamepadCursor, { passive: true });
+  document.addEventListener('touchstart', deactivateGamepadCursor, { passive: true });
+  document.addEventListener('pointermove', e => {
+    if (gpActive && e.pointerType === 'mouse' && (Math.abs(e.movementX) + Math.abs(e.movementY) > 4)) {
+      deactivateGamepadCursor();
+    }
+  }, { passive: true });
+
+  function gpButtonDown(pad, idx) {
+    const b = pad.buttons && pad.buttons[idx];
+    return Boolean(b && (b.pressed || b.value > 0.5));
+  }
+
+  function moveGamepadCursor(dir) {
+    if (!gpActive) {
+      gpActive = true;
+      playSound('tick');
+      syncGamepadCursor();
+      return;
+    }
+
+    const openDlg = getOpenDialog();
+    if (openDlg) {
+      const btns = getDialogButtons(openDlg);
+      if (btns.length === 0) return;
+      const delta = (dir === 'up' || dir === 'left') ? -1 : 1;
+      gpModalIdx = (gpModalIdx + delta + btns.length) % btns.length;
+      playSound('tick');
+      syncGamepadCursor();
+      return;
+    }
+
+    const tiles = getBoardTiles();
+    if (tiles.length > 0) {
+      const cols = 4;
+      const rows = Math.ceil(tiles.length / cols);
+      let row = Math.floor(gpGridIdx / cols);
+      let col = gpGridIdx % cols;
+      if (dir === 'left' || dir === 'right') {
+        const rowLen = Math.min(cols, tiles.length - row * cols);
+        col = (col + (dir === 'left' ? -1 : 1) + rowLen) % rowLen;
+      } else {
+        row = (row + (dir === 'up' ? -1 : 1) + rows) % rows;
+        const rowLen = Math.min(cols, tiles.length - row * cols);
+        if (col >= rowLen) col = rowLen - 1;
+      }
+      gpGridIdx = row * cols + col;
+      playSound('tick');
+      syncGamepadCursor();
+      return;
+    }
+
+    const postBtns = getPostCaseButtons();
+    if (postBtns.length > 0) {
+      const delta = (dir === 'up' || dir === 'left') ? -1 : 1;
+      gpGridIdx = (gpGridIdx + delta + postBtns.length) % postBtns.length;
+      playSound('tick');
+      syncGamepadCursor();
+    }
+  }
+
+  function handleGamepadAction(btnIdx) {
+    const openDlg = getOpenDialog();
+
+    if (btnIdx === 0) {
+      // A: toggle select/deselect on focused word tile, or click focused modal / post-case button
+      if (!gpActive) {
+        gpActive = true;
+        syncGamepadCursor();
+      }
+      if (openDlg) {
+        const btns = getDialogButtons(openDlg);
+        const target = btns[gpModalIdx];
+        if (target) target.click();
+        return;
+      }
+      const tiles = getBoardTiles();
+      if (tiles.length > 0) {
+        const tile = tiles[Math.min(gpGridIdx, tiles.length - 1)];
+        if (tile && tile.dataset.word) {
+          const rect = tile.getBoundingClientRect();
+          toggleTokenSelection(tile.dataset.word, rect.left + rect.width / 2, rect.top + rect.height / 2);
+        }
+        return;
+      }
+      const postBtns = getPostCaseButtons();
+      if (postBtns.length > 0) {
+        postBtns[gpGridIdx % postBtns.length].click();
+      }
+      return;
+    }
+
+    if (btnIdx === 1) {
+      // B: close active modal, or deselect all clamped tokens
+      if (openDlg) {
+        openDlg.close();
+        return;
+      }
+      if (selectedWords.size > 0) {
+        selectedWords.clear();
+        playSound('tap');
+        renderClampTray();
+        renderTokenGrid();
+        updateActionButtons();
+      }
+      return;
+    }
+
+    if (btnIdx === 2 || btnIdx === 9) {
+      // X / Start: Amputate selected 4 words, or advance on win/end modal or closed case
+      if (debriefDialog.open) {
+        nextCaseBtn.click();
+        return;
+      }
+      if (openDlg) {
+        if (btnIdx === 9) {
+          const btns = getDialogButtons(openDlg);
+          const target = btns[gpModalIdx];
+          if (target) target.click();
+        }
+        return;
+      }
+      if (caseIsClosed()) {
+        rollNewRandomCaseWithCurrentDifficulty();
+      } else if (selectedWords.size === 4) {
+        submitSelection();
+      }
+      return;
+    }
+
+    if (btnIdx === 3) {
+      // Y: shuffle remaining tokens
+      if (!openDlg && !caseIsClosed()) {
+        shuffleTokens();
+      }
+      return;
+    }
+
+    if (btnIdx === 4 || btnIdx === 5) {
+      // LB / RB: biopsy last clamped token
+      if (!openDlg && !caseIsClosed()) {
+        biopsySelectedToken();
+      }
+    }
+  }
+
+  function readConnectedGamepads() {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return [];
+    const list = navigator.getGamepads();
+    if (!list) return [];
+    const pads = [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].connected !== false) pads.push(list[i]);
+    }
+    return pads;
+  }
+
+  function pollGamepads() {
+    const pads = readConnectedGamepads();
+    if (pads.length === 0) {
+      gpRafId = 0;
+      gpNavDir = null;
+      gpPrevButtons.clear();
+      return;
+    }
+
+    const openDlg = getOpenDialog();
+    if (openDlg !== gpLastDialog) {
+      gpLastDialog = openDlg;
+      if (openDlg) {
+        const btns = getDialogButtons(openDlg);
+        if (openDlg === debriefDialog) {
+          const nextIdx = btns.indexOf(nextCaseBtn);
+          gpModalIdx = nextIdx >= 0 ? nextIdx : 0;
+        } else {
+          gpModalIdx = 0;
+        }
+      }
+      if (gpActive) syncGamepadCursor();
+    }
+
+    const now = performance.now();
+    let activeDir = null;
+
+    for (const pad of pads) {
+      const prev = gpPrevButtons.get(pad.index) || [];
+      const curr = [];
+      for (const idx of [0, 1, 2, 3, 4, 5, 9]) {
+        const down = gpButtonDown(pad, idx);
+        curr[idx] = down;
+        if (down && !prev[idx]) {
+          gpActive = true;
+          handleGamepadAction(idx);
+        }
+      }
+      gpPrevButtons.set(pad.index, curr);
+
+      // Directional input from D-Pad (12–15) and Left Stick (axes 0–1)
+      if (!activeDir) {
+        const ax0 = (pad.axes && pad.axes.length > 0) ? pad.axes[0] : 0;
+        const ax1 = (pad.axes && pad.axes.length > 1) ? pad.axes[1] : 0;
+        if (gpButtonDown(pad, 12)) activeDir = 'up';
+        else if (gpButtonDown(pad, 13)) activeDir = 'down';
+        else if (gpButtonDown(pad, 14)) activeDir = 'left';
+        else if (gpButtonDown(pad, 15)) activeDir = 'right';
+        else if (Math.abs(ax0) > GP_DEADZONE || Math.abs(ax1) > GP_DEADZONE) {
+          if (Math.abs(ax0) >= Math.abs(ax1)) {
+            activeDir = ax0 < 0 ? 'left' : 'right';
+          } else {
+            activeDir = ax1 < 0 ? 'up' : 'down';
+          }
+        }
+      }
+
+      // Smooth modal body scroll on Right Stick vertical axis when a dialog is open
+      if (openDlg && pad.axes && pad.axes.length > 3 && Math.abs(pad.axes[3]) > 0.35) {
+        const body = openDlg.querySelector('.dlg-body');
+        if (body) body.scrollTop += pad.axes[3] * 14;
+      }
+    }
+
+    if (activeDir) {
+      if (activeDir !== gpNavDir) {
+        gpNavDir = activeDir;
+        gpNavNextAt = now + GP_REPEAT_DELAY;
+        moveGamepadCursor(activeDir);
+      } else if (now >= gpNavNextAt) {
+        gpNavNextAt = now + GP_REPEAT_RATE;
+        moveGamepadCursor(activeDir);
+      }
+    } else {
+      gpNavDir = null;
+    }
+
+    gpRafId = requestAnimationFrame(pollGamepads);
+  }
+
+  function startGamepadPolling() {
+    if (!gpRafId && readConnectedGamepads().length > 0) {
+      gpRafId = requestAnimationFrame(pollGamepads);
+    }
+  }
+
+  window.addEventListener('gamepadconnected', startGamepadPolling);
+  window.addEventListener('gamepaddisconnected', e => {
+    if (e.gamepad) gpPrevButtons.delete(e.gamepad.index);
+    if (readConnectedGamepads().length === 0) {
+      if (gpRafId) {
+        cancelAnimationFrame(gpRafId);
+        gpRafId = 0;
+      }
+      gpNavDir = null;
+      deactivateGamepadCursor();
+    }
+  });
+  startGamepadPolling();
 
   // Read-only audit hook for the test suite: deal the Ward board for a seed without touching the live game
   window.__ptAudit = (seed, grade) => {
