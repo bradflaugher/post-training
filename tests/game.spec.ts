@@ -619,5 +619,99 @@ test.describe('POST-TRAINING — Neural Vivisection Word Game', () => {
     await expect(page.locator('#case-title')).toContainText('CUSTOM VIVISECTION');
     await expect(page.locator('.token-tile')).toHaveCount(16);
   });
+
+  test('supports Web Gamepad API navigation, clamping, shuffle, clear, amputate, and modal controls', async ({ page }) => {
+    await page.addInitScript(() => {
+      const buttons = Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 }));
+      const axes = [0, 0, 0, 0];
+      const pad = {
+        id: 'Mock Standard Gamepad',
+        index: 0,
+        connected: true,
+        mapping: 'standard',
+        buttons,
+        axes,
+        timestamp: 0,
+      };
+      (window as unknown as Record<string, unknown>).__mockPad = pad;
+      Object.defineProperty(navigator, 'getGamepads', {
+        configurable: true,
+        value: () => [pad],
+      });
+    });
+
+    await page.goto('/index.html?seed=1&lite=1');
+    await expect(page.locator('.token-tile')).toHaveCount(16);
+
+    const waitFrames = async (count = 2) => {
+      await page.evaluate((n: number) => new Promise<void>(resolve => {
+        let left = n;
+        const step = () => {
+          if (--left <= 0) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }), count);
+    };
+
+    const pressButton = async (idx: number) => {
+      await page.evaluate((bIdx: number) => {
+        const pad = (window as unknown as { __mockPad: { buttons: { pressed: boolean; value: number }[] } }).__mockPad;
+        pad.buttons[bIdx].pressed = true;
+        pad.buttons[bIdx].value = 1;
+      }, idx);
+      await waitFrames(2);
+      await page.evaluate((bIdx: number) => {
+        const pad = (window as unknown as { __mockPad: { buttons: { pressed: boolean; value: number }[] } }).__mockPad;
+        pad.buttons[bIdx].pressed = false;
+        pad.buttons[bIdx].value = 0;
+      }, idx);
+      await waitFrames(2);
+    };
+
+    // Connect gamepad and verify D-Pad activates .gp-cursor and moves focus across the 4x4 grid
+    await page.evaluate(() => window.dispatchEvent(new Event('gamepadconnected')));
+    await waitFrames(2);
+    await pressButton(15); // D-Pad Right -> activates cursor at tile 0
+    await expect(page.locator('.token-tile.gp-cursor')).toHaveCount(1);
+    const firstFocused = await page.locator('.token-tile.gp-cursor').getAttribute('data-word');
+    await pressButton(15); // D-Pad Right -> tile 1
+    const secondFocused = await page.locator('.token-tile.gp-cursor').getAttribute('data-word');
+    expect(secondFocused).not.toBe(firstFocused);
+
+    // A toggles selection on focused tile; B clears selection
+    await pressButton(0); // A
+    await expect(page.locator('.token-tile.selected')).toHaveCount(1);
+    await pressButton(1); // B
+    await expect(page.locator('.token-tile.selected')).toHaveCount(0);
+
+    // Y shuffles the remaining tiles without losing the .gp-cursor
+    const orderBefore = await page.locator('.token-tile').evaluateAll(els => els.map(e => e.getAttribute('data-word')));
+    await pressButton(3); // Y
+    await expect(page.locator('.token-tile.gp-cursor')).toHaveCount(1);
+    const orderAfter = await page.locator('.token-tile').evaluateAll(els => els.map(e => e.getAttribute('data-word')));
+    expect(orderAfter).toHaveLength(16);
+    expect(new Set(orderAfter)).toEqual(new Set(orderBefore));
+
+    // Clamp 4 matching words via keyboard/DOM and press X to amputate a lobe
+    const lobes = await readLobes(page);
+    const firstLobeWords = lobes[Object.keys(lobes)[0]];
+    await clamp(page, firstLobeWords);
+    await pressButton(2); // X -> Amputate
+    await expect(page.locator('.solved-lobe')).toHaveCount(1);
+    await expect(page.locator('.token-tile')).toHaveCount(12);
+
+    // Open Help modal, navigate with D-Pad, and close with B
+    await page.locator('#help-btn').click();
+    await expect(page.locator('#help-dialog')).toBeVisible();
+    await pressButton(13); // D-Pad Down inside dialog
+    await expect(page.locator('#help-dialog .gp-cursor')).toHaveCount(1);
+    await pressButton(1); // B closes modal
+    await expect(page.locator('#help-dialog')).toBeHidden();
+
+    // Pointer interaction hides .gp-cursor cleanly
+    await page.mouse.click(10, 10);
+    await expect(page.locator('.gp-cursor')).toHaveCount(0);
+  });
 });
 

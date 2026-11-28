@@ -38,6 +38,22 @@ The **Field Notes** are a 20-step curriculum unlocked one case at a time and ill
 
 ---
 
+## Controls
+
+Supports touch, mouse, keyboard, and standard Web Gamepad API controllers (Xbox, PlayStation, Nintendo, 8BitDo, etc.). The controller focus cursor appears automatically on gamepad input and hides on pointer or touch.
+
+| Action | Gamepad | Keyboard |
+|--------|---------|----------|
+| Move focus cursor (4×4 grid / modal buttons) | D-Pad or Left Stick | — |
+| Toggle select / deselect tile (or activate modal button) | `A` (button 0) | Click / Tap |
+| Amputate 4 clamped tokens / Next Patient on debrief | `X` (2) or `Start` (9) | `Enter` |
+| Deselect all / Close modal | `B` (1) | `Esc` |
+| Shuffle tokens | `Y` (3) | `S` |
+| Biopsy last clamped token | `LB` (4) / `RB` (5) | `B` |
+| Scroll open dialog body | Right Stick | Wheel / Keys |
+
+---
+
 ## Development & Testing
 
 ```bash
