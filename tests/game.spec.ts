@@ -321,6 +321,9 @@ test.describe('POST-TRAINING — Neural Vivisection Word Game', () => {
     expect(firstBoardLobes.length).toBe(4);
     const boardHistory: string[][] = [firstBoardLobes];
     for (let g = 0; g < 10; g++) {
+      // First click arms inline skip confirmation; second click rolls a fresh case.
+      await page.locator('#new-case-btn').click();
+      await expect(page.locator('#new-case-btn')).toHaveClass(/confirming/);
       await page.locator('#new-case-btn').click();
       await expect(page.locator('#grade-btn')).toContainText('EASY · Δ');
       const curLobes = await page.evaluate(() =>

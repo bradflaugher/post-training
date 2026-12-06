@@ -329,6 +329,11 @@
     color: var(--acid);
     outline: none;
   }
+  .icon-btn.confirming {
+    border-color: var(--crimson);
+    background: var(--crimson);
+    color: var(--bone);
+  }
   .icon-btn:active {
     transform: translate(2px, 2px);
   }
@@ -4236,8 +4241,33 @@
     buildCaseFromSeed(rollRandomSeed());
   }
 
-  newCaseBtn.addEventListener('click', () => {
+  let newCaseConfirmTimer = null;
+
+  function disarmNewCaseConfirm() {
+    if (!newCaseConfirmTimer) return;
+    clearTimeout(newCaseConfirmTimer);
+    newCaseConfirmTimer = null;
+    newCaseBtn.classList.remove('confirming');
+    const lbl = newCaseBtn.querySelector('.hdr-btn-label');
+    if (lbl) lbl.textContent = 'NEW';
+  }
+
+  function requestNewCase(force = false) {
+    const inProgress = Boolean(currentCase) && solvedLobeIds.length < 4 && mistakesMade < MAX_MISTAKES;
+    if (!force && inProgress && !newCaseConfirmTimer) {
+      newCaseBtn.classList.add('confirming');
+      const lbl = newCaseBtn.querySelector('.hdr-btn-label');
+      if (lbl) lbl.textContent = 'SKIP?';
+      setTelemetry('PRESS NEW AGAIN TO SKIP TO A FRESH CASE.');
+      newCaseConfirmTimer = setTimeout(disarmNewCaseConfirm, 4000);
+      return;
+    }
+    disarmNewCaseConfirm();
     rollNewRandomCaseWithCurrentDifficulty();
+  }
+
+  newCaseBtn.addEventListener('click', () => {
+    requestNewCase(false);
   });
 
   if (gradeBtn) {
@@ -4547,7 +4577,7 @@
       launchDaily();
     } else if (e.key === 'n' || e.key === 'N') {
       e.preventDefault();
-      rollNewRandomCaseWithCurrentDifficulty();
+      requestNewCase(false);
     } else if (e.key === 'l' || e.key === 'L') {
       e.preventDefault();
       openLab();
