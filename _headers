@@ -23,12 +23,12 @@
 
 # Static visual assets and install metadata
 /*.png
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=0, must-revalidate
 /*.svg
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=0, must-revalidate
 /favicon.ico
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=0, must-revalidate
 /site.webmanifest
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=0, must-revalidate
 /browserconfig.xml
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=0, must-revalidate
