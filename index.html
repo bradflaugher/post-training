@@ -1493,7 +1493,11 @@
 </dialog>
 
 <script type="module">
-  const TRANSFORMERS_CDN = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0';
+  const TRANSFORMERS_URL = '/vendor/transformers/transformers.min.js';
+  const ORT_WASM_PATHS = {
+    mjs: '/vendor/transformers/ort-wasm-simd-threaded.mjs',
+    wasm: '/vendor/transformers/ort-wasm-simd-threaded.wasm',
+  };
   const MODEL_ID = 'Xenova/albert-base-v2';
   const MODEL_DTYPE = 'fp16';
   // Stamped with a per-file SHA-256 `?v=` hash at deploy time by scripts/fingerprint_assets.py.
@@ -2146,13 +2150,14 @@
 
         updateModeIndicator();
         const t0 = performance.now();
-        const { AutoTokenizer, AutoModelForMaskedLM, env } = await import(TRANSFORMERS_CDN);
+        const { AutoTokenizer, AutoModelForMaskedLM, env } = await import(TRANSFORMERS_URL);
         env.allowLocalModels = true;
         env.allowRemoteModels = false;
         env.localModelPath = '/models/';
         env.useBrowserCache = true;
         try {
           if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
+            env.backends.onnx.wasm.wasmPaths = ORT_WASM_PATHS;
             env.backends.onnx.wasm.numThreads = 1;
             env.backends.onnx.wasm.proxy = false;
           }
