@@ -57,8 +57,9 @@ if (!fs.existsSync(path.join(serveDir, 'index.html'))) {
 
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
-  const filePath = path.join(serveDir, urlPath === '/' ? 'index.html' : urlPath);
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+  const relPath = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+  const filePath = path.resolve(serveDir, relPath);
+  if (!filePath.startsWith(serveDir + path.sep) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
     res.writeHead(404);
     res.end('Not found');
     return;
