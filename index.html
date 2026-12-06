@@ -1252,17 +1252,17 @@
   /* ── Web Gamepad Focus Cursor (hidden on pointer/touch) ── */
   .dock-hint {
     margin: 2px 0 4px;
-    font-family: var(--mono);
+    font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 700;
-    color: var(--ink-dim);
+    color: var(--bone-dim);
     text-align: center;
     opacity: 0.92;
     transition: opacity 420ms ease;
   }
   .dock-hint.is-dimmed { opacity: 0.42; }
   .dock-hint:hover { opacity: 0.96; }
-  .dock-hint kbd { font: inherit; color: var(--ink); }
+  .dock-hint kbd { font: inherit; color: var(--bone); }
   .dock-hint .hint-sep { margin-inline: 5px; opacity: 0.55; }
   .dock-hint .hint-gp { display: none; }
   body.gamepad-active .dock-hint .hint-kb { display: none; }
@@ -1418,7 +1418,7 @@
 
   <div class="dock-hint" id="dock-hint" aria-hidden="true">
     <span class="hint-kb"><kbd>Click</kbd> clamp <span class="hint-sep">·</span> <kbd>Enter</kbd> amputate <span class="hint-sep">·</span> <kbd>B</kbd> biopsy <span class="hint-sep">·</span> <kbd>S</kbd> shuffle <span class="hint-sep">·</span> <kbd>Esc</kbd> clear</span>
-    <span class="hint-gp"><kbd class="gp-btn gp-pill">L-Stick</kbd>/<kbd class="gp-btn gp-pill">D-Pad</kbd> move <span class="hint-sep">·</span> <kbd class="gp-btn gp-a">A</kbd> clamp <span class="hint-sep">·</span> <kbd class="gp-btn gp-x">X</kbd> amputate <span class="hint-sep">·</span> <kbd class="gp-btn gp-y">Y</kbd> biopsy <span class="hint-sep">·</span> <kbd class="gp-btn gp-b">B</kbd> clear <span class="hint-sep">·</span> <kbd class="gp-btn gp-pill">LB</kbd>/<kbd class="gp-btn gp-pill">RB</kbd> shuffle</span>
+    <span class="hint-gp"><kbd class="gp-btn gp-pill">L-Stick</kbd>/<kbd class="gp-btn gp-pill">D-Pad</kbd> move <span class="hint-sep">·</span> <kbd class="gp-btn gp-a">A</kbd> clamp <span class="hint-sep">·</span> <kbd class="gp-btn gp-x">X</kbd> amputate <span class="hint-sep">·</span> <kbd class="gp-btn gp-pill">LB</kbd>/<kbd class="gp-btn gp-pill">RB</kbd> biopsy <span class="hint-sep">·</span> <kbd class="gp-btn gp-y">Y</kbd> shuffle <span class="hint-sep">·</span> <kbd class="gp-btn gp-b">B</kbd> clear</span>
   </div>
 
   <footer class="footer-nav">
@@ -4297,6 +4297,7 @@
         ? 'DIFFICULTY: MEDIUM (MID Δ) — MODERATE EMBEDDING DISTANCE BETWEEN PROBES & WORDS!'
         : 'DIFFICULTY: EASY (WIDE Δ) — ORTHOGONAL SENTENCES & DISTINCT BOARD WORDS!');
     setTelemetry(desc);
+    disarmNewCaseConfirm();
     buildCaseFromSeed(rollRandomSeed());
   }
 
@@ -4499,6 +4500,7 @@
   }
   function launchDaily() {
     if (helpDialog.open) helpDialog.close();
+    disarmNewCaseConfirm();
     playSound('probe');
     startDailyCase();
   }
@@ -4636,7 +4638,7 @@
       launchDaily();
     } else if (e.key === 'n' || e.key === 'N') {
       e.preventDefault();
-      requestNewCase(false);
+      if (!e.repeat) requestNewCase(false);
     } else if (e.key === 'l' || e.key === 'L') {
       e.preventDefault();
       openLab();
