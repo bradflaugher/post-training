@@ -5,13 +5,17 @@
 # not set Cache-Control. Each path below matches at most one Cache-Control rule.
 
 /*
-  Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Strict-Transport-Security: max-age=31536000
   Cross-Origin-Opener-Policy: same-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()
+
+# Vendored Transformers.js + ONNX Runtime WASM — immutable per version.
+/vendor/*
+  Cache-Control: public, max-age=2592000, immutable
 
 # Model weights + tokenizer files (~22 MB) — revalidate via ETag so updated models take effect cleanly.
 /models/*
