@@ -567,6 +567,9 @@ test.describe('POST-TRAINING — Neural Vivisection Word Game', () => {
     await page.goto('/index.html?seed=1');
     await expect(page.locator('#mode-btn')).toContainText('WARD → LIVE', { timeout: 60_000 });
     // The initial board stays put (no reshuffle); live mode applies from the next case.
+    // First 'n' arms inline skip confirmation; second 'n' rolls the live case.
+    await page.keyboard.press('n');
+    await expect(page.locator('#new-case-btn')).toHaveClass(/confirming/);
     await page.keyboard.press('n');
     await expect(page.locator('#mode-btn')).toHaveAttribute('data-mode', 'live');
     await expect(page.locator('#inference-timing')).toContainText('LIVE SLM');
