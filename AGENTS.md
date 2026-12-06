@@ -27,3 +27,5 @@ A 90s comic-gore neural vivisection word connection game (`post-training.win`). 
 - **Daily Case (`?daily=YYYY-MM-DD`)** is always built from the committed Ward logits so every device gets the same board; it never overwrites the saved free-play seed.
 - **`window.__ptAudit(seed, grade)`** is a read-only hook used by the Playwright suite to audit dealt boards without rendering them.
 - **Phone budget:** the whole console must fit 375×667 with no scrolling in either axis; the tests enforce it.
+
+- **Media & brand assets**: Run `python3 scripts/generate_brand_assets.py` after icon/social-card changes, or `node scripts/capture_media.mjs` for live viewport captures.
