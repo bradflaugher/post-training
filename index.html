@@ -329,6 +329,11 @@
     color: var(--acid);
     outline: none;
   }
+  .icon-btn.confirming {
+    border-color: var(--crimson);
+    background: var(--crimson);
+    color: var(--bone);
+  }
   .icon-btn:active {
     transform: translate(2px, 2px);
   }
@@ -1460,6 +1465,12 @@
       <p class="teach-note">Every case you finish declassifies one field note, illustrated with real numbers from the patient on your table.</p>
       <div class="field-notes-list" id="field-notes-list"></div>
     </div>
+    <hr style="border:none;border-top:1px solid rgba(255,255,255,0.2);"/>
+    <p style="font-family:var(--font-mono);font-size:0.74rem;color:var(--muted);text-align:center;margin:0;">
+      Made by <a href="https://bradflaugher.com/" target="_blank" rel="noopener noreferrer" style="color:var(--bone);">Brad Flaugher</a> ·
+      <a href="https://github.com/bradflaugher/post-training" target="_blank" rel="noopener noreferrer" style="color:var(--bone);">Source on GitHub</a> ·
+      <a href="https://github.com/bradflaugher" target="_blank" rel="noopener noreferrer" style="color:var(--bone);">More games</a>
+    </p>
   </div>
   <div class="dlg-foot">
     <button type="button" class="act-btn" id="wipe-save-btn" style="border-color:var(--crimson);color:var(--crimson);">WIPE SAVE &amp; CACHES</button>
@@ -4236,8 +4247,33 @@
     buildCaseFromSeed(rollRandomSeed());
   }
 
-  newCaseBtn.addEventListener('click', () => {
+  let newCaseConfirmTimer = null;
+
+  function disarmNewCaseConfirm() {
+    if (!newCaseConfirmTimer) return;
+    clearTimeout(newCaseConfirmTimer);
+    newCaseConfirmTimer = null;
+    newCaseBtn.classList.remove('confirming');
+    const lbl = newCaseBtn.querySelector('.hdr-btn-label');
+    if (lbl) lbl.textContent = 'NEW';
+  }
+
+  function requestNewCase(force = false) {
+    const inProgress = Boolean(currentCase) && solvedLobeIds.length < 4 && mistakesMade < MAX_MISTAKES;
+    if (!force && inProgress && !newCaseConfirmTimer) {
+      newCaseBtn.classList.add('confirming');
+      const lbl = newCaseBtn.querySelector('.hdr-btn-label');
+      if (lbl) lbl.textContent = 'SKIP?';
+      setTelemetry('PRESS NEW AGAIN TO SKIP TO A FRESH CASE.');
+      newCaseConfirmTimer = setTimeout(disarmNewCaseConfirm, 4000);
+      return;
+    }
+    disarmNewCaseConfirm();
     rollNewRandomCaseWithCurrentDifficulty();
+  }
+
+  newCaseBtn.addEventListener('click', () => {
+    requestNewCase(false);
   });
 
   if (gradeBtn) {
@@ -4547,7 +4583,7 @@
       launchDaily();
     } else if (e.key === 'n' || e.key === 'N') {
       e.preventDefault();
-      rollNewRandomCaseWithCurrentDifficulty();
+      requestNewCase(false);
     } else if (e.key === 'l' || e.key === 'L') {
       e.preventDefault();
       openLab();
