@@ -107,29 +107,35 @@ def draw_emblem(draw: ImageDraw.ImageDraw, size: int, scale: float = 1.0, mono_f
 
 
 def icon(size: int, bg=BLACK, radius_ratio: float = 0.21875, slash_scale: float = 1.0, mono_fg=None) -> Image.Image:
-    radius = int(size * radius_ratio)
-    mask = Image.new("L", (size, size), 0)
+    ss = 4 if size <= 512 else 2
+    big = size * ss
+    radius = int(big * radius_ratio)
+    mask = Image.new("L", (big, big), 0)
     md = ImageDraw.Draw(mask)
-    md.rounded_rectangle((0, 0, size, size), radius=radius, fill=255)
-    img = Image.new("RGBA", (size, size), bg)
+    md.rounded_rectangle((0, 0, big - 1, big - 1), radius=radius, fill=255)
+    img = Image.new("RGBA", (big, big), bg)
     img.putalpha(mask)
     draw = ImageDraw.Draw(img)
-    draw_emblem(draw, size, scale=slash_scale, mono_fg=mono_fg)
-    return img
+    draw_emblem(draw, big, scale=slash_scale, mono_fg=mono_fg)
+    return img.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def maskable_icon(size: int, bg=BLACK) -> Image.Image:
-    img = Image.new("RGBA", (size, size), bg)
+    ss = 4 if size <= 512 else 2
+    big = size * ss
+    img = Image.new("RGBA", (big, big), bg)
     draw = ImageDraw.Draw(img)
-    draw_emblem(draw, size, scale=0.82)
-    return img
+    draw_emblem(draw, big, scale=0.82)
+    return img.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def mono_icon(size: int, fg=BONE) -> Image.Image:
-    img = Image.new("RGBA", (size, size), TRANSPARENT)
+    ss = 4 if size <= 512 else 2
+    big = size * ss
+    img = Image.new("RGBA", (big, big), TRANSPARENT)
     draw = ImageDraw.Draw(img)
-    draw_emblem(draw, size, scale=0.82, mono_fg=fg)
-    return img
+    draw_emblem(draw, big, scale=0.82, mono_fg=fg)
+    return img.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def find_font(size: int, weight: str = "regular"):
@@ -195,10 +201,10 @@ def generate() -> None:
         icon(size).save(ROOT / f"icon-{size}.png")
 
     for size in [120, 152, 167, 180, 192, 512, 1024]:
-        icon(size).save(ROOT / f"apple-touch-icon-{size}x{size}.png")
-    icon(180).save(ROOT / "apple-touch-icon.png")
-    icon(180, bg=BONE).save(ROOT / "apple-touch-icon-light.png")
-    maskable_icon(180, bg=BLACK).save(ROOT / "apple-touch-icon-dark.png")
+        maskable_icon(size, bg=BLACK).convert("RGB").save(ROOT / f"apple-touch-icon-{size}x{size}.png")
+    maskable_icon(180, bg=BLACK).convert("RGB").save(ROOT / "apple-touch-icon.png")
+    maskable_icon(180, bg=BONE).convert("RGB").save(ROOT / "apple-touch-icon-light.png")
+    maskable_icon(180, bg=BLACK).convert("RGB").save(ROOT / "apple-touch-icon-dark.png")
     mono_icon(180, fg=BONE).save(ROOT / "apple-touch-icon-tinted.png")
 
     for size in [192, 512, 1024]:
