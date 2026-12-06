@@ -1496,8 +1496,8 @@
   const TRANSFORMERS_CDN = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0';
   const MODEL_ID = 'Xenova/albert-base-v2';
   const MODEL_DTYPE = 'fp16';
-  const PUZZLES_VERSION = '7';
-  const PUZZLES_URL = `/puzzles.json?v=${PUZZLES_VERSION}`;
+  // Stamped with a per-file SHA-256 `?v=` hash at deploy time by scripts/fingerprint_assets.py.
+  const PUZZLES_URL = '/puzzles.json';
   const SAVE_KEY = 'post-training-save';
   const LOADING_SENTINEL = 'post-training-loading';
   const CRASH_COUNT_KEY = 'post-training-crash-count';
